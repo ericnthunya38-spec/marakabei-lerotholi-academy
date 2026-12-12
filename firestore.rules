@@ -1,0 +1,389 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ==========================================
+    // HELPER FUNCTIONS
+    // ==========================================
+
+    // Check if the request is from an authenticated user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Get current user's document from the users collection
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    // Check if the user is an active Administrator
+    // No email addresses are hard-coded here. An admin is a user whose /users/{uid}
+    // document has role == 'admin'. Create the first admin by editing that document
+    // by hand in the Firebase console (Firestore > users > your uid > role = "admin").
+    function isAdmin() {
+      return isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        getUserData().role == 'admin';
+    }
+
+    // Check if the user is an approved Teacher
+    function isTeacher() {
+      return isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserData().role == 'teacher' && getUserData().status == 'approved';
+    }
+
+    // Check if the user is an approved Parent
+    function isParent() {
+      return isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserData().role == 'parent' && getUserData().status == 'approved';
+    }
+
+    // Check if the user is an approved Student
+    function isStudent() {
+      return isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserData().role == 'student' && getUserData().status == 'approved';
+    }
+
+    // Check if parent is officially linked to the student (must exist in student's verified linkedParents array or children record)
+    function isParentOfStudent(studentDoc) {
+      return isParent() && (
+        (studentDoc.linkedParents != null && request.auth.uid in studentDoc.linkedParents) ||
+        (studentDoc.guardianUid != null && studentDoc.guardianUid == request.auth.uid)
+      );
+    }
+
+    // ==========================================
+    // 1. PUBLIC SITE CONTENT & ANNOUNCEMENTS
+    // ==========================================
+
+    // Site settings, announcements, teachers directory, photo gallery, fee structures
+
+    // A teacher may only touch learners in the grades of the classes the admin gave them.
+    // Their grades/subjects are written onto their own account by the admin when classes are added.
+    function teachesStudent(studentUid) {
+      return isTeacher() &&
+        exists(/databases/$(database)/documents/users/$(studentUid)) &&
+        get(/databases/$(database)/documents/users/$(studentUid)).data.grade in getUserData().teachGrades;
+    }
+
+    function teachesClass(grade, subject, studentUid) {
+      return isTeacher() &&
+        (grade + '|' + subject) in getUserData().teachPairs &&
+        get(/databases/$(database)/documents/users/$(studentUid)).data.grade == grade;
+    }
+
+    match /site_settings/{settingId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /announcements/{announcementId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /teachers/{teacherId} {
+      allow read: if true;
+      allow create, delete: if isAdmin();
+      // a teacher may change only their own public photo
+      allow update: if isAdmin() || (
+        isTeacher() && teacherId == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avatarData'])
+      );
+    }
+
+    match /gallery/{imageId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // The full-size photo is kept apart so lists stay small; it can be fetched one at a time but not listed
+    match /gallery_full/{imageId} {
+      allow get: if true;
+      allow list: if false;
+      allow write: if isAdmin();
+    }
+
+    match /fee_structures/{feeId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /classes/{classId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // NOTE: read is public, so anything stored here (including questions/answers) can be
+    // fetched by anyone who knows the API - an on/off switch in the UI only hides it.
+    // If exams must be truly private, change to: allow read: if isAuthenticated();
+    match /trial_exams/{examId} {
+      allow read: if true;
+      allow write: if isAdmin() || isTeacher();
+    }
+
+    match /payment_methods/{methodId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ==========================================
+    // 2. ADMISSIONS & ONLINE ENROLLMENT QUEUE
+    // ==========================================
+    match /admissions/{applicationId} {
+      // Anyone can submit an admissions application, but validate required fields and prevent massive payloads
+      allow create: if request.resource.data.studentName is string &&
+                       request.resource.data.guardianEmail is string &&
+                       request.resource.data.guardianPhone is string &&
+                       request.resource.data.studentName.size() > 2 &&
+                       request.resource.data.studentName.size() < 100 &&
+                       request.resource.data.guardianEmail.size() < 120;
+      
+      // Only administrators can read the full queue, change status, or delete applications
+      allow read, update, delete: if isAdmin();
+
+      // uploaded documents (stored in pieces): anyone can add to a real application, only the admin can read them
+      match /documents/{docId} {
+        allow create: if request.resource.data.data is string && request.resource.data.data.size() <= 720000 &&
+                         request.resource.data.label is string && request.resource.data.fileName is string &&
+                         request.resource.data.key is string &&
+                         exists(/databases/$(database)/documents/admissions/$(applicationId));
+        allow read, delete: if isAdmin();
+        allow update: if false;
+      }
+    }
+
+    // A tiny public status record: parents look it up with their reference number (it cannot be listed)
+    match /admission_status/{refNumber} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isAdmin() || (
+        request.resource.data.status == 'pending_review' && request.resource.data.refNumber == refNumber &&
+        request.resource.data.keys().hasOnly(['refNumber', 'status', 'studentName', 'studentGrade', 'date', 'adminNotes']) &&
+        request.resource.data.studentName.size() < 60
+      );
+      allow update, delete: if isAdmin();
+    }
+
+    // ==========================================
+    // 3. CONTACT US INQUIRIES
+    // ==========================================
+    match /contact_submissions/{submissionId} {
+      // Allow public submission with input size checks to prevent spam flooding
+      allow create: if request.resource.data.name is string &&
+                       request.resource.data.email is string &&
+                       request.resource.data.message is string &&
+                       request.resource.data.name.size() > 1 &&
+                       request.resource.data.name.size() < 100 &&
+                       request.resource.data.email.size() < 120 &&
+                       request.resource.data.message.size() < 5000;
+      
+      // Only admins can read, reply, or delete inquiries
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ==========================================
+    // 4. USER PROFILES & ACCOUNT PRIVACY
+    // ==========================================
+    match /users/{userId} {
+      // Admin can read all users
+      // Users can only read their own profile
+      // Teachers can read student profiles for grading/attendance
+      // Parents can read only their verified linked children
+      // Staff (teachers/admins) are visible to logged-in users so students and parents can message them
+      allow read: if isAdmin() ||
+                     (isAuthenticated() && request.auth.uid == userId) ||
+                     isTeacher() ||
+                     (isAuthenticated() && resource.data.role in ['teacher', 'admin']) ||
+                     (isParent() && isParentOfStudent(resource.data));
+
+      // New users can create their own profile during registration (pending approval)
+      allow create: if isAuthenticated() && request.auth.uid == userId &&
+                       request.resource.data.status == 'pending_approval' &&
+                       request.resource.data.role in ['student', 'teacher', 'parent'];
+
+      // Only admins can approve users, modify balances (amountPaid, amountOwed), or change roles
+      // Users can only update their own non-sensitive profile info (avatar, bio, phone)
+      // CRITICAL FIX: Parents CANNOT write their own UID into any student document!
+      allow update: if isAdmin() || (
+        isAuthenticated() && request.auth.uid == userId &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'status', 'amountPaid', 'amountOwed', 'linkedParents', 'teachGrades', 'teachPairs'])
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // ==========================================
+    // 5. ASSIGNMENTS & HOMEWORK SUBMISSIONS
+    // ==========================================
+    match /assignments/{assignmentId} {
+      allow read: if isAdmin() || isTeacher() ||
+                     (isStudent() && resource.data.student == request.auth.uid) ||
+                     (isParent() && isParentOfStudent(get(/databases/$(database)/documents/users/$(resource.data.student)).data));
+
+      allow create: if isAdmin() || (teachesStudent(request.resource.data.student) && request.resource.data.teacherId == request.auth.uid);
+      allow delete: if isAdmin() || (isTeacher() && (resource.data.teacherId == request.auth.uid || teachesStudent(resource.data.student)));
+
+      allow update: if isAdmin() ||
+        (isTeacher() && (resource.data.teacherId == request.auth.uid || teachesStudent(resource.data.student))) || (
+        isStudent() && resource.data.student == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'submissionFile', 'fileName', 'fileSize', 'studentNotes', 'submittedAt'])
+      );
+    }
+
+    // ==========================================
+    // 6. ACADEMIC GRADES & REPORT CARDS
+    // ==========================================
+    match /grades/{gradeId} {
+      allow read: if isAdmin() || isTeacher() ||
+                     (isStudent() && resource.data.student == request.auth.uid) ||
+                     (isParent() && isParentOfStudent(get(/databases/$(database)/documents/users/$(resource.data.student)).data));
+
+      allow create: if isAdmin() ||
+        (teachesClass(request.resource.data.grade, request.resource.data.subject, request.resource.data.student) &&
+         request.resource.data.teacherId == request.auth.uid);
+      allow update: if isAdmin() ||
+        (resource.data.teacherId == request.auth.uid && request.resource.data.teacherId == request.auth.uid &&
+         teachesClass(request.resource.data.grade, request.resource.data.subject, request.resource.data.student));
+      allow delete: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+    }
+
+    match /trial_exam_results/{resultId} {
+      allow read: if isAdmin() || isTeacher() ||
+                     (isStudent() && resource.data.student == request.auth.uid) ||
+                     (isParent() && isParentOfStudent(get(/databases/$(database)/documents/users/$(resource.data.student)).data));
+
+      allow write: if isAdmin() || isTeacher();
+    }
+
+    // ==========================================
+    // 7. INVOICES, PAYMENTS & BURSAR RECEIPTS
+    // ==========================================
+    match /invoices/{invoiceId} {
+      allow read: if isAdmin() ||
+                     (isStudent() && resource.data.student == request.auth.uid) ||
+                     (isParent() && isParentOfStudent(get(/databases/$(database)/documents/users/$(resource.data.student)).data));
+
+      // Only Bursar/Admin can create or modify invoices
+      allow write: if isAdmin();
+    }
+
+    match /payments/{paymentId} {
+      allow read: if isAdmin() ||
+                     (isStudent() && resource.data.student == request.auth.uid) ||
+                     (isParent() && isParentOfStudent(get(/databases/$(database)/documents/users/$(resource.data.student)).data));
+
+      allow write: if isAdmin();
+    }
+
+    // ==========================================
+    // 7b. PAYMENT SUBMISSIONS ("I have paid" from students)
+    // Students can only create a PENDING submission for themselves.
+    // Only an admin can confirm it (which marks the invoice paid).
+    // ==========================================
+    match /payment_claims/{claimId} {
+      allow create: if (
+                         (isStudent() && request.resource.data.student == request.auth.uid) ||
+                         (isParent() && isParentOfStudent(get(/databases/$(database)/documents/users/$(request.resource.data.student)).data))
+                       ) &&
+                       request.resource.data.status == 'pending' &&
+                       request.resource.data.invoiceNo is string;
+      allow read: if isAdmin() ||
+                     (isStudent() && resource.data.student == request.auth.uid) ||
+                     (isParent() && isParentOfStudent(get(/databases/$(database)/documents/users/$(resource.data.student)).data));
+      allow update, delete: if isAdmin();
+    }
+
+
+    // ==========================================
+    // 8. ATTENDANCE ROSTER
+    // ==========================================
+    match /attendance/{attendanceId} {
+      allow read: if isAdmin() || isTeacher() ||
+                     (isStudent() && resource.data.student == request.auth.uid) ||
+                     (isParent() && isParentOfStudent(get(/databases/$(database)/documents/users/$(resource.data.student)).data));
+
+      allow create, update: if isAdmin() || teachesStudent(request.resource.data.student);
+      allow delete: if isAdmin() || teachesStudent(resource.data.student);
+    }
+
+    // ==========================================
+    // 9. FORUMS & MESSAGES
+    // ==========================================
+    match /forums/{forumId} {
+      allow read: if isAuthenticated();
+      // Approved users can post, but cannot overwrite others' posts
+      allow create: if isAuthenticated() && (isStudent() || isTeacher() || isParent() || isAdmin());
+      allow update: if isAdmin() || (isAuthenticated() && resource.data.authorId == request.auth.uid);
+      allow delete: if isAdmin() || (isAuthenticated() && resource.data.authorId == request.auth.uid);
+
+      match /replies/{replyId} {
+        allow read: if isAuthenticated();
+        allow create: if isAuthenticated() && request.resource.data.authorId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isAdmin() || (isAuthenticated() && resource.data.authorId == request.auth.uid);
+      }
+    }
+
+    match /messages/{messageId} {
+      allow read: if isAuthenticated() && (
+        resource.data.sender == request.auth.uid ||
+        resource.data.recipient == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isAuthenticated() && request.resource.data.sender == request.auth.uid;
+      allow update, delete: if isAdmin() || (isAuthenticated() && resource.data.sender == request.auth.uid);
+    }
+
+    // ==========================================
+    // 10. RESOURCE LIBRARY (files are stored in the chunks sub-collection)
+    // ==========================================
+    match /resources/{resourceId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdmin() || isTeacher();
+      allow update, delete: if isAdmin() || (isTeacher() && resource.data.authorId == request.auth.uid);
+
+      match /chunks/{chunkId} {
+        allow read: if isAuthenticated();
+        allow create, update, delete: if isAdmin() || isTeacher();
+      }
+    }
+
+    // ==========================================
+    // 11. STUDENT-ONLY NOTICES (admin + teachers publish; students read)
+    // ==========================================
+    match /student_notices/{noticeId} {
+      allow read: if isAdmin() || isTeacher() || isStudent();
+      allow create: if (isAdmin() || isTeacher()) && request.resource.data.authorId == request.auth.uid;
+      allow update, delete: if isAdmin() || (isTeacher() && resource.data.authorId == request.auth.uid);
+    }
+
+    // Parents ask the school to link them to a child; only the admin approves
+    match /link_requests/{requestId} {
+      allow create: if isParent() && request.resource.data.parent == request.auth.uid &&
+                       request.resource.data.status == 'pending';
+      allow read: if isAdmin() || (isParent() && resource.data.parent == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    // Anonymous class marks (keyed by a private hash, no names) used for performance graphs and ranks
+    match /test_stats/{statId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin() || isTeacher();
+    }
+
+    // In-app notifications: anyone signed in may notify another user; each person reads and clears only their own
+    match /notifications/{notificationId} {
+      allow create: if isAuthenticated() && request.resource.data.from == request.auth.uid &&
+                       request.resource.data.user is string && request.resource.data.text.size() < 300;
+      allow read: if isAuthenticated() && resource.data.user == request.auth.uid;
+      allow update: if isAuthenticated() && resource.data.user == request.auth.uid &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow delete: if isAuthenticated() && resource.data.user == request.auth.uid;
+    }
+
+    // Daily class register: only teachers and the admin; each save records who marked it
+    match /attendance_registers/{registerId} {
+      allow read: if isAdmin() || isTeacher();
+      allow create, update: if (isAdmin() || (isTeacher() && request.resource.data.grade in getUserData().teachGrades)) &&
+                               request.resource.data.markedBy == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+  }
+}
