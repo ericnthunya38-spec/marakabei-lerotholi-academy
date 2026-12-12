@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#1b365d">
+  <title>Marakabei Lerotholi Academy | The University of Life</title>
+  <meta name="description" content="Marakabei Lerotholi Academy - quality education, tutoring and academic support.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Source+Serif+4:wght@700&display=swap" rel="stylesheet">
+  <style>
+    :root { --navy:#1b365d; --orange:#f26522; --green:#4c9a0f; --ink:#17243a; --muted:#637086; --paper:#f4f7fb; }
+    * { box-sizing:border-box; }
+    html { scroll-behavior:smooth; }
+    body { margin:0; font-family:Inter,system-ui,sans-serif; color:var(--ink); background:#fff; }
+    a { color:inherit; }
+    .topbar { background:#10233f; color:#fff; font-size:.82rem; }
+    .topbar-inner, .nav-inner, .section-inner, .footer-inner { max-width:1180px; margin:auto; padding-inline:24px; }
+    .topbar-inner { display:flex; justify-content:flex-end; gap:24px; padding-block:8px; }
+    .topbar a { color:#fff; text-decoration:none; }
+    .navbar { position:sticky; top:0; z-index:20; background:rgba(255,255,255,.96); border-bottom:1px solid #dfe6ef; backdrop-filter:blur(10px); }
+    .nav-inner { min-height:82px; display:flex; align-items:center; justify-content:space-between; gap:24px; }
+    .brand { display:flex; align-items:center; gap:12px; text-decoration:none; }
+    .brand-mark { width:48px; height:48px; border-radius:50%; background:var(--navy); color:#fff; display:grid; place-items:center; font-family:"Source Serif 4",serif; font-weight:700; font-size:21px; }
+    .brand-name { font-family:"Source Serif 4",serif; font-size:20px; font-weight:700; line-height:1.05; }
+    .brand-name small { display:block; margin-top:5px; color:var(--muted); font-family:Inter,sans-serif; font-size:.68rem; letter-spacing:.08em; text-transform:uppercase; }
+    nav ul { list-style:none; display:flex; align-items:center; gap:24px; margin:0; padding:0; }
+    nav a { text-decoration:none; font-size:.78rem; font-weight:700; text-transform:uppercase; letter-spacing:.07em; }
+    .nav-cta { background:var(--orange); color:#fff!important; padding:13px 16px; }
+    .hero { min-height:620px; display:flex; align-items:flex-end; position:relative; color:#fff; background:linear-gradient(145deg,#10233f 0%,#1b365d 65%,#4c6f99 100%); overflow:hidden; }
+    .hero::before { content:""; position:absolute; width:520px; height:520px; right:-140px; top:-170px; border-radius:50%; border:90px solid rgba(255,255,255,.055); }
+    .hero::after { content:""; position:absolute; width:360px; height:360px; left:-220px; bottom:-230px; border-radius:50%; background:rgba(242,101,34,.22); }
+    .hero-inner { position:relative; z-index:2; width:100%; max-width:1180px; margin:auto; padding:95px 24px 105px; }
+    .kicker { display:block; margin-bottom:14px; color:#ffaf7c; font-size:.75rem; font-weight:800; text-transform:uppercase; letter-spacing:.16em; }
+    h1 { max-width:760px; margin:0 0 18px; font-family:"Source Serif 4",Georgia,serif; font-size:clamp(44px,7vw,78px); line-height:.98; letter-spacing:-.035em; }
+    .hero p { max-width:620px; margin:0 0 28px; color:rgba(255,255,255,.88); font-size:clamp(16px,2vw,20px); line-height:1.6; }
+    .actions { display:flex; gap:12px; flex-wrap:wrap; }
+    .button { display:inline-flex; align-items:center; justify-content:center; min-height:50px; padding:0 22px; background:var(--orange); color:#fff; text-decoration:none; font-size:.78rem; font-weight:800; text-transform:uppercase; letter-spacing:.08em; }
+    .button.outline { background:transparent; border:1px solid rgba(255,255,255,.65); }
+    .quick { display:grid; grid-template-columns:repeat(4,1fr); background:var(--navy); }
+    .quick a { min-height:150px; padding:28px max(24px,calc((100vw - 1180px)/8)); display:flex; flex-direction:column; justify-content:center; border-left:1px solid rgba(255,255,255,.12); color:#fff; text-decoration:none; }
+    .quick a:first-child { border-left:0; }
+    .quick a:hover { background:var(--orange); }
+    .quick strong { margin-bottom:8px; font-size:.82rem; text-transform:uppercase; letter-spacing:.08em; }
+    .quick span { color:rgba(255,255,255,.78); font-size:.88rem; line-height:1.5; }
+    .section { padding:88px 0; }
+    .section-alt { background:var(--paper); }
+    .rule { width:44px; height:4px; margin-bottom:18px; background:var(--orange); }
+    h2 { margin:0 0 14px; font-family:"Source Serif 4",Georgia,serif; font-size:clamp(34px,5vw,50px); line-height:1.05; }
+    .intro { max-width:660px; margin:0 0 38px; color:var(--muted); line-height:1.75; }
+    .cards { display:grid; grid-template-columns:repeat(3,1fr); }
+    .card { padding:8px 32px 20px; border-left:1px solid #d7dfeb; }
+    .card:first-child { border-left:0; padding-left:0; }
+    .card h3 { margin:0 0 10px; font-size:21px; }
+    .card p { margin:0; color:var(--muted); line-height:1.7; }
+    .cta { background:var(--orange); color:#fff; }
+    .cta-inner { min-height:200px; display:flex; align-items:center; justify-content:space-between; gap:30px; }
+    .cta h2 { max-width:650px; margin:0; font-size:clamp(30px,4vw,46px); }
+    .cta .button { background:var(--navy); white-space:nowrap; }
+    footer { background:#10233f; color:rgba(255,255,255,.78); }
+    .footer-inner { min-height:210px; display:grid; grid-template-columns:2fr 1fr 1fr; gap:48px; align-items:start; padding-block:46px; }
+    footer h3 { margin:0 0 12px; color:#fff; font-family:"Source Serif 4",Georgia,serif; }
+    footer h4 { margin:0 0 12px; color:#fff; font-size:.76rem; text-transform:uppercase; letter-spacing:.1em; }
+    footer p, footer a { font-size:.9rem; line-height:1.8; }
+    footer a { display:block; color:rgba(255,255,255,.78); text-decoration:none; }
+    .copyright { border-top:1px solid rgba(255,255,255,.12); padding-block:16px; font-size:.78rem; text-align:center; }
+    @media (max-width:800px) {
+      .topbar { display:none; }
+      .nav-inner { min-height:72px; }
+      nav ul { display:none; }
+      .hero { min-height:560px; }
+      .quick { grid-template-columns:1fr 1fr; }
+      .quick a { min-height:125px; padding-inline:24px; border-top:1px solid rgba(255,255,255,.12); }
+      .cards { grid-template-columns:1fr; }
+      .card, .card:first-child { border-left:0; border-top:1px solid #d7dfeb; padding:24px 0; }
+      .cta-inner { padding-block:42px; align-items:flex-start; flex-direction:column; }
+      .footer-inner { grid-template-columns:1fr; gap:28px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar"><div class="topbar-inner"><a href="mailto:info@marakabeiacademy.com">info@marakabeiacademy.com</a><a href="#admissions">Apply Now</a></div></div>
+  <header class="navbar">
+    <div class="nav-inner">
+      <a class="brand" href="#"><span class="brand-mark">MLA</span><span class="brand-name">Marakabei Lerotholi Academy<small>The University of Life</small></span></a>
+      <nav aria-label="Main navigation"><ul><li><a href="#">Home</a></li><li><a href="#about">About</a></li><li><a href="#admissions">Admissions</a></li><li><a href="#classes">Classes</a></li><li><a href="#contact">Contact</a></li><li><a class="nav-cta" href="#admissions">Apply Now</a></li></ul></nav>
+    </div>
+  </header>
+  <main>
+    <section class="hero">
+      <div class="hero-inner">
+        <span class="kicker">Learning with purpose</span>
+        <h1>Build knowledge. Shape character.</h1>
+        <p>Marakabei Lerotholi Academy provides quality academic support, tutoring and trial examination preparation for confident, capable learners.</p>
+        <div class="actions"><a class="button" href="#admissions">Start an application</a><a class="button outline" href="#about">Discover the academy</a></div>
+      </div>
+    </section>
+    <div class="quick">
+      <a href="#admissions"><strong>Admissions</strong><span>Applications and enrollment information</span></a>
+      <a href="#classes"><strong>Classes</strong><span>Academic subjects and learning support</span></a>
+      <a href="#about"><strong>About us</strong><span>Our mission and educational approach</span></a>
+      <a href="#contact"><strong>Contact</strong><span>Speak with the academy office</span></a>
+    </div>
+    <section class="section section-alt" id="about">
+      <div class="section-inner">
+        <div class="rule"></div><h2>Education for the whole learner</h2>
+        <p class="intro">We combine strong academic foundations with personal guidance, preparation and character development to help every student realize their potential.</p>
+        <div class="cards">
+          <article class="card"><h3>Quality teaching</h3><p>Focused instruction that makes difficult ideas clear and builds lasting understanding.</p></article>
+          <article class="card"><h3>Exam readiness</h3><p>Structured trial examinations and practical preparation for greater confidence.</p></article>
+          <article class="card"><h3>Student support</h3><p>Personal attention that encourages progress, discipline and independent learning.</p></article>
+        </div>
+      </div>
+    </section>
+    <section class="section" id="classes">
+      <div class="section-inner">
+        <div class="rule"></div><h2>Learning opportunities</h2>
+        <p class="intro">Explore academic tutoring and subject support designed around each learner's needs.</p>
+        <div class="cards">
+          <article class="card"><h3>Core subjects</h3><p>Strong foundations across the core academic curriculum.</p></article>
+          <article class="card"><h3>Tutorial support</h3><p>Extra guidance, revision and focused practice with experienced educators.</p></article>
+          <article class="card"><h3>Trial examinations</h3><p>Realistic assessment and feedback that prepare learners for the next step.</p></article>
+        </div>
+      </div>
+    </section>
+    <section class="cta" id="admissions"><div class="section-inner cta-inner"><h2>Ready to take the next step?</h2><a class="button" href="mailto:info@marakabeiacademy.com?subject=Admissions%20Inquiry">Make an inquiry</a></div></section>
+  </main>
+  <footer id="contact">
+    <div class="footer-inner">
+      <div><h3>Marakabei Lerotholi Academy</h3><p>The University of Life.</p></div>
+      <div><h4>Explore</h4><a href="#about">About</a><a href="#classes">Classes</a><a href="#admissions">Admissions</a></div>
+      <div><h4>Contact</h4><a href="mailto:info@marakabeiacademy.com">Email the academy</a></div>
+    </div>
+    <div class="copyright">&copy; <span id="year"></span> Marakabei Lerotholi Academy. All rights reserved.</div>
+  </footer>
+  <script>document.getElementById("year").textContent=new Date().getFullYear();</script>
+</body>
+</html>
