@@ -4640,6 +4640,26 @@ async function homeView() {
     if (heroSiteImg) heroSlides.push(heroSiteImg);
     (galleryItems || []).forEach(g => { const u = g.thumbUrl || g.imageUrl; if (u && g.imageUrl !== 'images/logo.jpg' && heroSlides.length < 6 && !heroSlides.includes(u)) heroSlides.push(u); });
 
+    // Hero carousel: a welcome slide, then the newest notices (each with a school photo when there is one)
+    let heroAnns = [];
+    try { heroAnns = ((await dbService.getAnnouncements()) || []).filter(a => a && a.title).slice(0, 3); } catch (e) { heroAnns = []; }
+    const heroClip = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n).replace(/\s+\S*$/, '') + '...' : s; };
+    const carSlides = [{
+        kicker: schoolMotto, title: 'Welcome to ' + schoolName, h1: true, text: settings.hero_text || DEFAULT_HERO_TEXT,
+        img: heroSlides.length ? heroSlides[0] : '',
+        btns: [
+            { href: '#/admissions', label: pageTxt(settings, 'hero_btn1'), primary: true },
+            { href: '#/about', label: pageTxt(settings, 'hero_btn2') },
+            { href: '#/login', label: pageTxt(settings, 'hero_btn3') }
+        ]
+    }];
+    heroAnns.forEach((a, i) => carSlides.push({
+        kicker: a.date || 'Notice', title: a.title, text: heroClip(a.content, 170),
+        img: heroSlides.length > 1 ? heroSlides[(i + 1) % heroSlides.length] : '',
+        btns: [{ href: '#/news', label: 'Read the notice', primary: true }, { href: '#/news', label: 'All news' }]
+    }));
+    const carLogo = heroPhoto ? '' : heroImg;
+
     render(`
         ${showBanner ? `
         <!-- Trial Exam Alert Banner -->
@@ -4660,22 +4680,27 @@ async function homeView() {
         </div>
         ` : ''}
 
-        <section class="hero-nul">
-            <div class="hero-nul-inner">
-                <div>
-                    <span class="hero-kicker">${escapeHtml(schoolMotto)}</span>
-                    <h1>Welcome to ${escapeHtml(schoolName)}</h1>
-                    <p class="lead">${escapeHtml(settings.hero_text || DEFAULT_HERO_TEXT)}</p>
-                    <div class="hero-actions">
-                        <a href="#/admissions" class="hero-btn primary"><i class="fas fa-file-signature"></i> ${pageTxt(settings, 'hero_btn1')}</a>
-                        <a href="#/about" class="hero-btn ghost">${pageTxt(settings, 'hero_btn2')}</a>
-                        <a href="#/login" class="hero-btn ghost"><i class="fas fa-right-to-bracket"></i> ${pageTxt(settings, 'hero_btn3')}</a>
+        <section class="hero-car" id="hero-car" aria-roledescription="carousel" aria-label="School highlights">
+            <div class="hero-car-track">
+                ${carSlides.map((s, i) => `
+                <article class="hero-car-slide${i === 0 ? ' is-on' : ''}" aria-hidden="${i === 0 ? 'false' : 'true'}">
+                    <div class="hero-car-inner">
+                        <div class="hero-car-text">
+                            <span class="hero-car-kicker">${escapeHtml(s.kicker)}</span>
+                            ${s.h1 ? `<h1 class="hero-car-title">${escapeHtml(s.title)}</h1>` : `<h2 class="hero-car-title">${escapeHtml(s.title)}</h2>`}
+                            <p class="hero-car-lead">${escapeHtml(s.text)}</p>
+                            <div class="hero-car-actions">${s.btns.map(bt => `<a href="${bt.href}" class="hc-btn${bt.primary ? ' primary' : ''}">${bt.label}</a>`).join('')}</div>
+                        </div>
+                        <div class="hero-car-media${s.img ? '' : ' is-logo'}">
+                            ${s.img ? `<img src="${escapeHtml(s.img)}" alt="" ${i > 0 ? 'loading="lazy"' : ''}>` : `<img src="${escapeHtml(carLogo || heroImg)}" alt="${escapeHtml(schoolName)}">`}
+                        </div>
                     </div>
-                </div>
-                <div class="hero-media ${heroPhoto ? '' : 'is-logo'}" id="hero-slides">
-                    ${heroSlides.length > 1 ? heroSlides.map((u, i) => `<img src="${escapeHtml(u)}" class="hero-slide${i === 0 ? ' is-on' : ''}" alt="${i === 0 ? escapeHtml(schoolName) : ''}" ${i > 0 ? 'loading="lazy"' : ''}>`).join('') : `<img src="${escapeHtml(heroImg)}" alt="${escapeHtml(schoolName)}">`}
-                </div>
+                </article>`).join('')}
             </div>
+            ${carSlides.length > 1 ? `
+            <button type="button" class="hero-car-arrow prev" aria-label="Previous slide" data-car="prev">&#8249;</button>
+            <button type="button" class="hero-car-arrow next" aria-label="Next slide" data-car="next">&#8250;</button>
+            <div class="hero-car-dots">${carSlides.map((s, i) => `<button type="button" class="hero-car-dot${i === 0 ? ' is-on' : ''}" aria-label="Slide ${i + 1}" data-car="${i}"></button>`).join('')}</div>` : ''}
         </section>
 
         <div class="quick-tiles">
@@ -5715,7 +5740,7 @@ function loginView() {
                     <div class="form-group">
                         <label class="form-label">Email Address / Username</label>
                         <div style="position: relative;">
-                            <input type="text" id="emailInput" placeholder="e.g. alex / smith / admin / sarah" class="form-control" style="padding-left: 2.5rem;">
+                            <input type="text" id="emailInput" placeholder="Enter your email or username" class="form-control" style="padding-left: 2.5rem;">
                             <i class="fas fa-envelope" style="position: absolute; left: 1rem; top: 1rem; color: var(--gray);"></i>
                         </div>
                     </div>
@@ -5877,7 +5902,7 @@ async function registerView() {
                 <div style="display: flex; flex-direction: column; gap: 1.25rem; text-align: left;">
                     <div class="form-group">
                         <label class="form-label">Full Name</label>
-                        <input type="text" id="regName" placeholder="e.g. Alex Johnson" class="form-control">
+                        <input type="text" id="regName" placeholder="Full name" class="form-control">
                     </div>
                     
                     <div class="form-group">
@@ -9254,7 +9279,7 @@ async function adminDashboardView(activeTab = 'overview') {
                             </div>
                             <div class="form-group">
                                 <label class="form-label">Examiner / Invigilator</label>
-                                <input type="text" id="adminTrialExaminer" placeholder="e.g. Mr. David Smith" class="form-control">
+                                <input type="text" id="adminTrialExaminer" placeholder="Examiner's full name" class="form-control">
                             </div>
                             <button class="btn btn-primary" id="publishTrialExamBtn" style="padding: 0.75rem; background: var(--primary-blue);">Publish Timetable Entry</button>
                         </div>
@@ -10899,7 +10924,8 @@ window.openAddFeeStructureModal = function() {
                 <div class="form-group">
                     <label class="form-label">Billing Frequency</label>
                     <select id="fee-frequency" class="form-control" required>
-                        <option value="Per Term">Per Term</option>
+                        ${termNamesOf((getLocalDB() || {}).site_settings).map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('')}
+                        <option value="Per Term">Per Term (every term)</option>
                         <option value="Annual">Annual</option>
                         <option value="Monthly">Monthly</option>
                         <option value="One-Off Registration">One-Off Registration</option>
@@ -11145,7 +11171,7 @@ window.openPaymentModal = function(invoiceNo, amount, itemTitle) {
                     <div style="display: flex; flex-direction: column; gap: 0.75rem;">
                         <div class="form-group">
                             <label class="form-label">Cardholder Name</label>
-                            <input type="text" placeholder="e.g. Alex Johnson" class="form-control" required>
+                            <input type="text" placeholder="Full name" class="form-control" required>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Card Number</label>
@@ -11184,7 +11210,7 @@ window.selectPaymentMethod = async function(method) {
         methodInput.value = 'Credit / Debit Card';
         container.innerHTML = `
             <div style="display: flex; flex-direction: column; gap: 0.75rem;">
-                <div class="form-group"><label class="form-label">Cardholder Name</label><input type="text" placeholder="e.g. Alex Johnson" class="form-control" required></div>
+                <div class="form-group"><label class="form-label">Cardholder Name</label><input type="text" placeholder="Full name" class="form-control" required></div>
                 <div class="form-group"><label class="form-label">Card Number</label><input type="text" placeholder="4532 •••• •••• 8912" class="form-control" required></div>
                 <div class="form-grid">
                     <div class="form-group"><label class="form-label">Expiry (MM/YY)</label><input type="text" placeholder="08/28" class="form-control" required></div>
@@ -11563,22 +11589,45 @@ window.__hooks.adminLook = async function (el) {
     });
 };
 
-// Home page photo slideshow: crossfades the pictures inside #hero-slides every 6 seconds.
-// One timer for the whole app; it does nothing when the hero is not on screen.
+// Home page carousel: arrows, dots, swipe, and automatic change every 7 seconds.
+// One timer for the whole app; it does nothing when the carousel is not on screen, and stops while it is hovered or focused.
 (function () {
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function go(box, n) {
+        const slides = box.querySelectorAll('.hero-car-slide'), dots = box.querySelectorAll('.hero-car-dot');
+        if (slides.length < 2) return;
+        let cur = Array.prototype.findIndex.call(slides, s => s.classList.contains('is-on'));
+        if (cur < 0) cur = 0;
+        const next = ((n % slides.length) + slides.length) % slides.length;
+        slides[cur].classList.remove('is-on'); slides[cur].setAttribute('aria-hidden', 'true');
+        slides[next].classList.add('is-on'); slides[next].setAttribute('aria-hidden', 'false');
+        dots.forEach((d, i) => d.classList.toggle('is-on', i === next));
+        box.dataset.cur = String(next);
+    }
+    function cur(box) { return parseInt(box.dataset.cur || '0', 10); }
+    document.addEventListener('click', e => {
+        const btn = e.target.closest && e.target.closest('[data-car]');
+        if (!btn) return;
+        const box = btn.closest('#hero-car'); if (!box) return;
+        const v = btn.dataset.car;
+        go(box, v === 'next' ? cur(box) + 1 : v === 'prev' ? cur(box) - 1 : parseInt(v, 10));
+        box.dataset.hold = String(Date.now());
+    });
+    let x0 = null;
+    document.addEventListener('touchstart', e => { const box = e.target.closest && e.target.closest('#hero-car'); x0 = box ? e.touches[0].clientX : null; }, { passive: true });
+    document.addEventListener('touchend', e => {
+        if (x0 === null) return;
+        const box = document.getElementById('hero-car'); const dx = e.changedTouches[0].clientX - x0; x0 = null;
+        if (box && Math.abs(dx) > 45) { go(box, cur(box) + (dx < 0 ? 1 : -1)); box.dataset.hold = String(Date.now()); }
+    }, { passive: true });
     if (reduce) return;
     setInterval(() => {
         if (document.hidden) return;
-        const box = document.getElementById('hero-slides');
-        if (!box) return;
-        const imgs = box.querySelectorAll('img.hero-slide');
-        if (imgs.length < 2) return;
-        let i = Array.prototype.findIndex.call(imgs, im => im.classList.contains('is-on'));
-        if (i < 0) i = 0;
-        imgs[i].classList.remove('is-on');
-        imgs[(i + 1) % imgs.length].classList.add('is-on');
-    }, 6000);
+        const box = document.getElementById('hero-car');
+        if (!box || box.matches(':hover') || box.contains(document.activeElement)) return;
+        if (Date.now() - parseInt(box.dataset.hold || '0', 10) < 9000) return;
+        go(box, cur(box) + 1);
+    }, 7000);
 })();
 
 // Routing Navigation core
@@ -11601,6 +11650,10 @@ function router() {
         applySiteSettingsToFooter();
         renderNoticeTicker();
     }
+
+    // Going to a different page: remove the previous page at once so it can never show while the new one loads
+    if (appContainer && window.__lastRoute !== hash) appContainer.innerHTML = '';
+    window.__lastRoute = hash;
 
     const viewFunc = routes[hash];
     if (viewFunc) {
